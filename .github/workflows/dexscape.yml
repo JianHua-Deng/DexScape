@@ -84,4 +84,4 @@ jobs:
           docker tag cleanup:release "$image"
           docker push "$image"
           aws lambda update-function-code --function-name "$FUNCTION" --image-uri "$image" --query LastUpdateStatus
-          aws lambda wait function-updated-v2 --function-name "$FUNCTION"
+          aws lambda wait function-updated --function-name "$FUNCTION"
