@@ -8,7 +8,7 @@ on:
       target:
         description: Service to release after checks
         type: choice
-        options: [checks, proxy, cleanup]
+        options: [checks, cleanup]
         default: checks
 
 permissions:
@@ -36,25 +36,17 @@ jobs:
             npm --prefix "$component" audit --audit-level=high
           done
       - run: npm run check
+      - name: Verify Heroku proxy build and startup
+        run: |
+          npm run heroku-postbuild
+          PORT=8100 node apps/proxy/dist/app.js &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:8100/healthz
       - name: Verify Lambda container
         run: |
           docker build --provenance=false -t cleanup:test jobs/cleanup
           docker run --rm --network none --entrypoint node cleanup:test -e "if(typeof require('./clean-up').handler !== 'function') process.exit(1)"
-
-  proxy:
-    needs: verify
-    if: github.ref == 'refs/heads/main' && (inputs.target == 'proxy' || (github.event_name == 'push' && vars.RENDER_AUTO_DEPLOY == 'true'))
-    runs-on: ubuntu-latest
-    environment: production
-    concurrency: production-proxy
-    timeout-minutes: 5
-    steps:
-      - name: Request Render deployment of the tested commit
-        env:
-          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
-        run: |
-          test -n "$HOOK"
-          curl --fail --silent --show-error --max-time 30 -X POST "${HOOK}&ref=${GITHUB_SHA}" -o /dev/null
 
   cleanup:
     needs: verify

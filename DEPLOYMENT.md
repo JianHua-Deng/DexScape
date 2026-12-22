@@ -6,15 +6,15 @@
 2. Require the GitHub Actions verify check on main before merging. It runs on PRs and pushes to main and builds without production secrets. Vercel's Git integration deploys independently. Do not add a second Vercel deploy hook.
 3. Leave existing backend deployments active until the new paths are on main. Record their current revisions, configuration and the Lambda image digest for rollback. No infrastructure is provisioned by this repo.
 
-## Render
+## Heroku
 
-Confirm the proxy actually runs on Render. Reconnect the existing service to DexScape main after merge, preserving the hostname and environment. Use apps/proxy as Root Directory, Node 24, build command `npm ci --include=dev && npm run build` and start command `npm start`. Let Render supply PORT. Check the other keys against apps/proxy/.env.example. Select **After CI Checks Pass** in Render for native GitHub deployments. Leave RENDER_AUTO_DEPLOY unset in this mode.
+The production proxy is [manga-site-proxy](https://dashboard.heroku.com/apps/manga-site-proxy/deploy/github). Preserve the existing app, config vars and URL. Check the Node.js classic buildpack and compare variable names with apps/proxy/.env.example. Heroku supplies PORT.
 
-### Alternative deploy hook
+On the Deploy tab connect GitHub to JianHua-Deng/DexScape, branch main. Select **Wait for CI to pass before deploy** and enable automatic deploys. For the first release, verify the main workflow passed and deploy that branch. No Heroku API key is needed in GitHub.
 
-Disable native auto-deploy before using the hook below.
+The classic buildpack runs the root heroku-postbuild script in place of the normal all-component build. It installs the proxy lockfile with TypeScript, compiles and prunes dev dependencies. The Procfile starts the compiled server. Vercel uses its own explicit build command.
 
-Add the complete existing [deploy hook](https://render.com/docs/deploy-hooks) URL including its key query parameter as RENDER_DEPLOY_HOOK in the GitHub production environment secrets. Run Actions → Dexscape → Run workflow on main with target proxy. The action requests the tested SHA. Check completion in Render, confirm /ping returns pong and check a manga and cover from the production site. Set the **repository** variable RENDER_AUTO_DEPLOY=true to request a deploy after every successful main push. Leave it unset for manual releases.
+Verify [local service health](https://manga-site-proxy-0d3a4b4e0149.herokuapp.com/healthz) returns OK and [upstream health](https://manga-site-proxy-0d3a4b4e0149.herokuapp.com/ping) returns pong. Check a manga and cover in production.
 
 ## AWS cleanup
 
@@ -26,7 +26,7 @@ Run the workflow on main with target cleanup. It tests the image, pushes a uniqu
 
 ## Rollback
 
-Unset RENDER_AUTO_DEPLOY, restore the previous Render deployment and Vercel production deployment, and redeploy the prior Lambda image digest if needed. Revert the migration on main and restore any previous provider root directories and repository links. Keep the original repos available until cutover is verified.
+Disable automatic deploys in Heroku, restore the previous Heroku release and Vercel production deployment, and redeploy the prior Lambda image digest if needed. Revert the migration on main and restore any previous provider root directories and repository links. Keep the original repos available until cutover is verified.
 
 ## Creating the deployment role
 

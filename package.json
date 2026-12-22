@@ -9,6 +9,11 @@
     "build:server": "npm --prefix apps/proxy run build",
     "build": "npm --prefix apps/web run build && npm run build:server && npm --prefix jobs/cleanup run build",
     "test": "npm --prefix apps/proxy test && npm --prefix jobs/cleanup test",
-    "check": "npm run build && npm test"
+    "check": "npm run build && npm test",
+    "heroku-postbuild": "npm --prefix apps/proxy ci --include=dev && npm run build:server && npm --prefix apps/proxy prune --omit=dev",
+    "start": "npm run start:server"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }
