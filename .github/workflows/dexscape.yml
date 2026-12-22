@@ -30,6 +30,11 @@ jobs:
             apps/*/package-lock.json
             jobs/cleanup/package-lock.json
       - run: npm run setup
+      - name: Audit locked dependencies
+        run: |
+          for component in apps/web apps/proxy jobs/cleanup; do
+            npm --prefix "$component" audit --audit-level=high
+          done
       - run: npm run check
       - name: Verify Lambda container
         run: |

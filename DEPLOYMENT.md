@@ -8,7 +8,11 @@
 
 ## Render
 
-Confirm the proxy actually runs on Render. Reconnect the existing service to DexScape main after merge, preserving the hostname and environment. Use apps/proxy as Root Directory, Node 24, build command `npm ci --include=dev && npm run build` and start command `npm start`. Let Render supply PORT. Check the other keys against apps/proxy/.env.example. Disable Render auto-deploy if using Actions.
+Confirm the proxy actually runs on Render. Reconnect the existing service to DexScape main after merge, preserving the hostname and environment. Use apps/proxy as Root Directory, Node 24, build command `npm ci --include=dev && npm run build` and start command `npm start`. Let Render supply PORT. Check the other keys against apps/proxy/.env.example. Select **After CI Checks Pass** in Render for native GitHub deployments. Leave RENDER_AUTO_DEPLOY unset in this mode.
+
+### Alternative deploy hook
+
+Disable native auto-deploy before using the hook below.
 
 Add the complete existing [deploy hook](https://render.com/docs/deploy-hooks) URL including its key query parameter as RENDER_DEPLOY_HOOK in the GitHub production environment secrets. Run Actions → Dexscape → Run workflow on main with target proxy. The action requests the tested SHA. Check completion in Render, confirm /ping returns pong and check a manga and cover from the production site. Set the **repository** variable RENDER_AUTO_DEPLOY=true to request a deploy after every successful main push. Leave it unset for manual releases.
 
@@ -23,3 +27,7 @@ Run the workflow on main with target cleanup. It tests the image, pushes a uniqu
 ## Rollback
 
 Unset RENDER_AUTO_DEPLOY, restore the previous Render deployment and Vercel production deployment, and redeploy the prior Lambda image digest if needed. Revert the migration on main and restore any previous provider root directories and repository links. Keep the original repos available until cutover is verified.
+
+## Creating the deployment role
+
+Restrict the production environment to main first. Deploy [cleanup-role.yml](infra/cleanup-role.yml) in CloudFormation in the function region with the existing ECR repository name and Lambda function name. Select CreateGitHubProvider=yes only if IAM has no token.actions.githubusercontent.com provider. Use the DeployRoleArn output for AWS_DEPLOY_ROLE_ARN. The template assumes the standard GitHub production environment subject shown above. Check the repository OIDC subject format before deployment.
