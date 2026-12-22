@@ -2,7 +2,7 @@ name: Dexscape
 on:
   pull_request:
   push:
-    branches: [main, 'codex/monorepo-ci']
+    branches: [main, 'codex/**']
   workflow_dispatch:
     inputs:
       target:
