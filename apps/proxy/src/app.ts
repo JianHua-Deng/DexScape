@@ -117,7 +117,7 @@ const chapterImageProxy = createMangadexImageProxy({
 });
 
 // Setting up proxy middlewares
-app.get('/healthz', (_req, res) => { res.sendStatus(200); });
+app.get('/health', (_req, res) => { res.sendStatus(200); });
 app.use('/ping', cleanHeaders, mangadexHealthProxy);
 
 app.use('/mangaList', cleanHeaders, jsonCacheMiddleware, mangaListCacheProxy);

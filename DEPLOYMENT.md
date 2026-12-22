@@ -14,7 +14,7 @@ On the Deploy tab connect GitHub to JianHua-Deng/DexScape, branch main. Select *
 
 The classic buildpack runs the root heroku-postbuild script in place of the normal all-component build. It installs the proxy lockfile with TypeScript, compiles and prunes dev dependencies. The Procfile starts the compiled server. Vercel uses its own explicit build command.
 
-Verify [local service health](https://manga-site-proxy-0d3a4b4e0149.herokuapp.com/healthz) returns OK and [upstream health](https://manga-site-proxy-0d3a4b4e0149.herokuapp.com/ping) returns pong. Check a manga and cover in production.
+Verify [local service health](https://manga-site-proxy-0d3a4b4e0149.herokuapp.com/health) returns OK and [upstream health](https://manga-site-proxy-0d3a4b4e0149.herokuapp.com/ping) returns pong. Check a manga and cover in production.
 
 ## AWS cleanup
 

@@ -42,7 +42,7 @@ jobs:
           PORT=8100 node apps/proxy/dist/app.js &
           pid=$!
           trap 'kill "$pid" || true' EXIT
-          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:8100/healthz
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:8100/health
       - name: Verify Lambda container
         run: |
           docker build --provenance=false -t cleanup:test jobs/cleanup
