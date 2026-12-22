@@ -2,18 +2,12 @@
   "name": "dexscape-s3-cleanup-lambda",
   "version": "1.0.0",
   "description": "A lambda function to cleanup files in AWS S3 Bucket",
-  "homepage": "https://github.com/JianHua-Deng/dexscape-s3-cleanup-lambda#readme",
-  "bugs": {
-    "url": "https://github.com/JianHua-Deng/dexscape-s3-cleanup-lambda/issues"
-  },
   "license": "ISC",
   "author": "",
   "main": "dist/clean-up.js",
   "scripts": {
-    "build": "esbuild clean-up.ts --bundle --minify --sourcemap --platform=node --target=es2020 --outfile=dist/clean-up.js",
-    "serve": "node dist/clean-up.js",
-    "start": "ts-node src/clean-up.ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "tsc --noEmit && esbuild src/clean-up.ts --bundle --minify --platform=node --target=node22 --outfile=dist/clean-up.js",
+    "test": "node --require ts-node/register --test cleanup.test.cjs"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.147",

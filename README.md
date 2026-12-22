@@ -23,39 +23,23 @@ DexScape is built with the following tools:
 - **Mangadex API:** The source and backbone for fetching manga and webtoon data.
 - **MUI Library:** A comprehensive React component library that provides a modern and customizable UI, ensuring a sleek and responsive user experience.
 - **Vite:** A fast frontend tooling system with Hot Module Replacement (HMR).
-- [Proxy/Caching Service](https://github.com/JianHua-Deng/Dexscape-Cache-Service): A service that proxies to Mangadex, intercepts the response, and caches it to AWS DynamoDB and S3 Bucket for optimized performance and reliability.
+## Repository layout
 
-### Vite Plugins
+| Path | Purpose | Imported revision |
+| --- | --- | --- |
+| [apps/web](apps/web) | Vite and React frontend | DexScape 7b4c763 |
+| [apps/proxy](apps/proxy) | MangaDex proxy with DynamoDB, S3 and CloudFront | Dexscape-Cache-Service 5787af4 |
+| [jobs/cleanup](jobs/cleanup) | Scheduled S3 cleanup Lambda | dexscape-s3-cleanup-lambda 894a2b1 |
 
-This project uses a minimal React + Vite setup with the following plugins:
+## Local development
 
-- `@vitejs/plugin-react`: Uses Babel for Fast Refresh.
-- `@vitejs/plugin-react-swc`: Uses SWC for faster compilation and refresh.
+Use Node 24 and npm. Run `npm run setup` at the root to install each component from its own lockfile. Copy the web and proxy .env.example files to .env in their respective directories. When upgrading an existing checkout, move the previous root .env to apps/web/.env and server/.env to apps/proxy/.env. Only public values belong in the frontend.
 
-The setup also includes ESLint rules for code quality.
+Run `npm run dev` and `npm run dev:server` in separate terminals. Visit http://localhost:5173. Use the example proxy port 8000 in both files.
 
-## Usage
+Run `npm run check` to build all three components and run the proxy and cleanup tests. Use `npm run start:server` for the compiled proxy. Install new dependencies inside the component that uses them.
 
-The frontend lives in `src/`. The MangaDex proxy backend lives in `server/`
-and has its own package files, TypeScript configuration, and `.env`.
-
-Install dependencies for both applications:
-
-```sh
-npm ci
-npm --prefix server ci
-```
-
-Run the frontend with `npm run dev` and, in a second terminal, run the backend
-with `npm run dev:server`. Set the frontend `.env` variable `PROXY_URL` to
-`http://localhost:8000` and the backend `server/.env` variable `PORT` to `8000`.
-The frontend also requires `SUPABASE_URL` and a public `SUPABASE_API_KEY`;
-the backend keeps its AWS and cache settings in `server/.env`.
-
-Build the backend with `npm run build:server`, then run it with
-`npm run start:server`. Environment files are ignored by Git.
-
-After starting the development server, open your browser and navigate to `http://localhost:5173` to begin exploring manga and webtoons.
+See [deployment and rollback](DEPLOYMENT.md) for Vercel, Render and AWS configuration.
 
 ## Credit & Disclaimer
 

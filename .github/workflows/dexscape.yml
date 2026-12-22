@@ -1,0 +1,90 @@
+name: Dexscape
+on:
+  pull_request:
+  push:
+    branches: [main, 'codex/monorepo-ci']
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Service to release after checks
+        type: choice
+        options: [checks, proxy, cleanup]
+        default: checks
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            apps/*/package-lock.json
+            jobs/cleanup/package-lock.json
+      - run: npm run setup
+      - run: npm run check
+      - name: Verify Lambda container
+        run: |
+          docker build --provenance=false -t cleanup:test jobs/cleanup
+          docker run --rm --network none --entrypoint node cleanup:test -e "if(typeof require('./clean-up').handler !== 'function') process.exit(1)"
+
+  proxy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && (inputs.target == 'proxy' || (github.event_name == 'push' && vars.RENDER_AUTO_DEPLOY == 'true'))
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: production-proxy
+    timeout-minutes: 5
+    steps:
+      - name: Request Render deployment of the tested commit
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          test -n "$HOOK"
+          curl --fail --silent --show-error --max-time 30 -X POST "${HOOK}&ref=${GITHUB_SHA}" -o /dev/null
+
+  cleanup:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.target == 'cleanup'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: production-cleanup
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+      FUNCTION: ${{ vars.CLEANUP_FUNCTION }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and smoke test release image
+        run: |
+          docker build --provenance=false -t cleanup:release jobs/cleanup
+          docker run --rm --network none --entrypoint node cleanup:release -e "if(typeof require('./clean-up').handler !== 'function') process.exit(1)"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Publish image and update existing x86_64 Lambda
+        run: |
+          set -eu
+          arch=$(aws lambda get-function-configuration --function-name "$FUNCTION" --query 'Architectures[0]' --output text)
+          test "$arch" = x86_64
+          registry="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.$AWS_REGION.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          image="$registry/$REPOSITORY:$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker tag cleanup:release "$image"
+          docker push "$image"
+          aws lambda update-function-code --function-name "$FUNCTION" --image-uri "$image" --query LastUpdateStatus
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION"
