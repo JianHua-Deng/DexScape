@@ -1,70 +1,52 @@
 import { s3Client, S3_BUCKET_NAME, CLOUDFRONT_DOMAIN, CACHE_TTL } from "../aws-config";
-import { CacheOptions } from "../../utils/types";
 import { generateS3ImageKey } from "../../utils/utils";
-import axios from 'axios';
-import { HeadObjectCommand, GetObjectCommand, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { Readable } from 'stream';
+import { HeadObjectCommand, PutObjectCommand, DeleteObjectCommand, S3ServiceException } from '@aws-sdk/client-s3';
 
 export class S3ImageCache {
 
-  // Check if image already exists in S3 bucket
+  // Check whether an image exists in the S3 bucket.
   async exists(url: string): Promise<boolean> {
-    try {
-      const key = generateS3ImageKey(url);
-      const command = new HeadObjectCommand({
-        Bucket: S3_BUCKET_NAME,
-        Key: key,
-      });
+    const key = generateS3ImageKey(url);
+    const command = new HeadObjectCommand({
+      Bucket: S3_BUCKET_NAME,
+      Key: key,
+    });
 
+    try {
       await s3Client.send(command);
       return true;
     } catch (error) {
-      // If object doesn't exist, headObject throws an error
-      return false;
+      // A missing object is a normal cache miss; other AWS errors are failures.
+      if (error instanceof S3ServiceException && error.$metadata.httpStatusCode === 404) {
+        return false;
+      }
+      throw error;
     }
   }
 
-  // Get an image from S3 based on url (returns a pre-signed URL)
+  // Return the CloudFront URL for an existing S3 object.
   async getUrl(url: string, expiry: number = 3600): Promise<string | null> {
-    try {
-      const key = generateS3ImageKey(url);
+    const key = generateS3ImageKey(url);
 
-      if (!(await this.exists(url))) {
-        return null;
-      }
-
-      const cloudfrontAccessUrl = `https://${CLOUDFRONT_DOMAIN}/${key}`;
-      return cloudfrontAccessUrl;
-
-    } catch (error) {
-      console.error(`Error getting image from Cloudfront`, error);
+    if (!(await this.exists(url))) {
       return null;
     }
+
+    return `https://${CLOUDFRONT_DOMAIN}/${key}`;
   }
-  
-  // Cache an image in S3 bucket
+
+  // Cache an image in S3.
   async cacheImage(url: string, responseBuffer: Buffer, contentType: string): Promise<void> {
-    try {
-      const key = generateS3ImageKey(url);
-      //console.log(`Storing image Key: ${key}` );
+    const key = generateS3ImageKey(url);
+    const command = new PutObjectCommand({
+      Bucket: S3_BUCKET_NAME,
+      Key: key,
+      Body: responseBuffer,
+      ContentType: contentType,
+      CacheControl: `max-age=${CACHE_TTL}`,
+    });
 
-      // Upload to s3 bucket
-      const command = new PutObjectCommand({
-        Bucket: S3_BUCKET_NAME,
-        Key: key,
-        Body: responseBuffer,
-        ContentType: contentType,
-        CacheControl: `max-age=${CACHE_TTL}`,
-      });
-
-      await s3Client.send(command);
-      return;
-
-    } catch (error) {
-      console.error('Error caching image to S3 Bucket:', error);
-      return;
-    }
+    await s3Client.send(command);
   }
 
   // Delete an image from the S3 bucket

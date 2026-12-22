@@ -1,4 +1,5 @@
 import express, { response } from 'express';
+import { performance } from 'node:perf_hooks';
 import cors from 'cors';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import dotenv from 'dotenv';
@@ -13,7 +14,23 @@ const PORT: number = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const allowedOrigins = ["http://localhost:5173", "http://localhost:3000", "http://localhost:4173", "https://dexscape.vercel.app"]
 
 const app = express();
+
+app.use((req, res, next) => {
+  const startTime = performance.now();
+  const route = req.path.split('/')[1];
+  const routeName = route ? '/' + route : '/';
+
+  res.on('finish', () => {
+    const elapsedMs = (performance.now() - startTime).toFixed(1);
+    const cacheStatus = res.locals.cacheStatus || 'BYPASS';
+    console.log(`${new Date().toISOString()} ${req.method} ${routeName} HTTP ${res.statusCode} CACHE_${cacheStatus} elapsed_ms=${elapsedMs}`);
+  });
+
+  next();
+});
+
 app.use(cors({
+  exposedHeaders: ['X-Cache'],
   origin: (origin, callback) => {
     // Allow requests from same origin
     if(!origin) {

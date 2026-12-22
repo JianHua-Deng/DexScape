@@ -5,68 +5,49 @@ import { CacheItem } from "../../utils/types";
 
 export class DynamoDBCache {
 
-  // Get cached data from Dynamodb
+  // Get cached data from DynamoDB
   async get(key: string): Promise<any | null> {
+    const cacheKey = generateCacheKey(key);
+    const command = new GetCommand({
+      TableName: DYNAMODB_TABLE_NAME,
+      Key: { key: cacheKey },
+    });
 
-    try {
-      const cacheKey = generateCacheKey(key);
-      //console.log(`Cache Key: ${cacheKey}`);
-      const command = new GetCommand({
-        TableName: DYNAMODB_TABLE_NAME,
-        Key: { key: cacheKey },
-      });
-
-      const result = await dynamoDBClient.send(command);
-      //console.log(result);
-
-      // Check if an item was found
-      if (!result || !result.Item) {
-        return null;
-      }
-
-      const cacheItem = result.Item as CacheItem;
-      const now = Math.floor(Date.now() / 1000); // Current time in seconds
-
-      // Check if cache is expired but hasn't been cleaned up by DynamoDB TTL yet
-      if (cacheItem.ttl && cacheItem.ttl < now) {
-        return null; // Item is expired, just don't use it
-      }
-
-      return cacheItem.data;
-
-    } catch (error) {
-      console.error("Error getting item", error);
+    const result = await dynamoDBClient.send(command);
+    if (!result || !result.Item) {
+      return null;
     }
+
+    const cacheItem = result.Item as CacheItem;
+    const now = Math.floor(Date.now() / 1000);
+
+    // Ignore expired items while DynamoDB TTL cleanup is pending.
+    if (cacheItem.ttl && cacheItem.ttl < now) {
+      return null;
+    }
+
+    return cacheItem.data ?? null;
   }
 
+  // Set item in DynamoDB
+  async set(key: string, data: any): Promise<void> {
+    const cacheKey = generateCacheKey(key);
+    const ttl = CACHE_TTL || 18000;
+    const expirationTime = getExpirationTime(ttl);
 
-  // Set item to DynamoDB
-  async set(key: string, data: any): Promise<void>{
+    const cacheItem: CacheItem = {
+      key: cacheKey,
+      data: data,
+      createdAt: new Date().toISOString(),
+      ttl: expirationTime
+    };
 
-    try {
-      const cacheKey = generateCacheKey(key);
-      const ttl = CACHE_TTL || 18000
-      const expirationTime = getExpirationTime(ttl);
-  
-  
-      const cacheItem: CacheItem = {
-        key: cacheKey,
-        data: data,
-        createdAt: new Date().toISOString(),
-        ttl: expirationTime
-      }
-  
-      const command = new PutCommand({
-        TableName: DYNAMODB_TABLE_NAME,
-        Item: cacheItem,
-      });
-      
-      await dynamoDBClient.send(command);
+    const command = new PutCommand({
+      TableName: DYNAMODB_TABLE_NAME,
+      Item: cacheItem,
+    });
 
-    } catch (error) {
-      console.error("Error setting item to DynamoDB", error);
-    }
-
+    await dynamoDBClient.send(command);
   }
 
   // Delete a cached item
