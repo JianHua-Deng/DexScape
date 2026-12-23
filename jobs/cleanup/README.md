@@ -1,5 +1,7 @@
-# S3 cache cleanup
+# Image cache cleanup
 
-From this folder run `npm ci`, `npm test` and `npm run build`. Tests mock S3. The production handler scans the whole configured bucket and deletes expired keys in batches of up to 1,000.
+This scheduled Lambda deletes expired objects from the entire bucket named by `S3_BUCKET_NAME`. Use a dedicated cache bucket. `EXPIRATION_TIME` is the maximum age in seconds and defaults to 1800.
 
-See [deployment](../../DEPLOYMENT.md) before enabling this job.
+Run `npm ci`, `npm test` and `npm run build` from this directory. The tests use a mock S3 client.
+
+See [deployment](../../DEPLOYMENT.md) for release instructions.
