@@ -11,6 +11,10 @@ on:
         options: [checks, cleanup]
         default: checks
 
+concurrency:
+  group: dexscape-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 permissions:
   contents: read
 
@@ -88,10 +92,9 @@ jobs:
 
   cleanup:
     needs: verify
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.target == 'cleanup' && needs.verify.outputs.cleanup == 'true'
+    if: github.ref == 'refs/heads/main' && needs.verify.outputs.cleanup == 'true' && (github.event_name == 'push' || inputs.target == 'cleanup')
     runs-on: ubuntu-latest
     environment: production
-    concurrency: production-cleanup
     timeout-minutes: 15
     permissions:
       contents: read
