@@ -16,12 +16,33 @@ permissions:
 
 jobs:
   verify:
+    outputs:
+      proxy: ${{ steps.changes.outputs.proxy }}
+      cleanup: ${{ steps.changes.outputs.cleanup }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Test deployment filters
+        run: sh scripts/test-deploys.sh
+      - name: Compare production inputs
+        id: changes
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          compare() {
+            local rc=0
+            sh scripts/unchanged.sh "$1" "origin/$2" || rc=$?
+            case "$rc" in
+              0) echo "$1=false" >> "$GITHUB_OUTPUT" ;;
+              1) echo "$1=true" >> "$GITHUB_OUTPUT" ;;
+              *) exit "$rc" ;;
+            esac
+          }
+          compare proxy heroku-production
+          compare cleanup cleanup-production
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -48,9 +69,26 @@ jobs:
           docker build --provenance=false -t cleanup:test jobs/cleanup
           docker run --rm --network none --entrypoint node cleanup:test -e "if(typeof require('./clean-up').handler !== 'function') process.exit(1)"
 
+  proxy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.verify.outputs.proxy == 'true'
+    runs-on: ubuntu-latest
+    concurrency: production-proxy
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Advance Heroku branch to the tested commit
+        run: |
+          if [ "$(git rev-parse origin/main)" = "$GITHUB_SHA" ]; then
+            git push origin HEAD:refs/heads/heroku-production
+          fi
+
   cleanup:
     needs: verify
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.target == 'cleanup'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.target == 'cleanup' && needs.verify.outputs.cleanup == 'true'
     runs-on: ubuntu-latest
     environment: production
     concurrency: production-cleanup
@@ -85,3 +123,16 @@ jobs:
           docker push "$image"
           aws lambda update-function-code --function-name "$FUNCTION" --image-uri "$image" --query LastUpdateStatus
           aws lambda wait function-updated --function-name "$FUNCTION"
+
+
+  record-cleanup:
+    needs: cleanup
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Record the successfully deployed Lambda revision
+        run: git push origin HEAD:refs/heads/cleanup-production

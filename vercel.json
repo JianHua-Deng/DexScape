@@ -3,5 +3,17 @@
   "installCommand": "npm --prefix apps/web ci",
   "buildCommand": "npm --prefix apps/web run build",
   "outputDirectory": "apps/web/dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "heroku-production": false,
+      "cleanup-production": false
+    }
+  },
+  "ignoreCommand": "sh scripts/unchanged.sh web \"$VERCEL_GIT_PREVIOUS_SHA\""
 }
